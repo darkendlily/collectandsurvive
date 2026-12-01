@@ -65,7 +65,8 @@ jobs:
             git config user.email "collectsurvive@icloud.com"
             git add data/products.json data/products.js
             git commit -m "Hourly Discogs stock & cover sync"
-            git push
+            git pull --rebase origin main || true
+            git push || echo "::warning::Could not push synced catalogue back to main — continuing deploy."
           else
             echo "No Discogs changes this run."
           fi
