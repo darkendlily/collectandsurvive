@@ -6,7 +6,7 @@
 <title>About — Collect &amp; Survive Record Shop, Waterloo</title>
 <meta name="description" content="Collect &amp; Survive started in 2019 as a pop-up in Crosby and is now a proper old-school record shop in Waterloo, Liverpool, supporting local artists and the local music scene.">
 <link rel="canonical" href="https://www.collectandsurvive.co.uk/about.html">
-<meta name="theme-color" content="#111110">
+<meta name="theme-color" content="#070706">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Collect &amp; Survive Record Shop">
 <meta property="og:title" content="About — Collect &amp; Survive Record Shop, Waterloo">
@@ -20,11 +20,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
 <link rel="manifest" href="site.webmanifest">
-<script>(function(){var d=document.documentElement;d.classList.remove('no-js');try{var t=localStorage.getItem('cs-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.setAttribute('data-theme',t);}catch(e){d.setAttribute('data-theme','light');}})();</script>
+<script>document.documentElement.classList.remove('no-js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Archivo:wdth,wght@62..125,300..900&amp;display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261204">
+<link rel="stylesheet" href="css/style.css?v=20261205">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-R1GE8HNDDV"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-R1GE8HNDDV');</script>
@@ -39,8 +39,6 @@
   <symbol id="i-pin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
   <symbol id="i-vinyl" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
   <symbol id="i-cassette" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="15.5" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M6 19l1.5-3.5h9L18 19"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
@@ -67,10 +65,8 @@
 <header class="site-header" id="top">
   <div class="wrap header-inner">
     <a class="brand" href="index.html" aria-label="Collect &amp; Survive record shop — home">
-      <img class="brand__emblem logo-dark" src="assets/images/emblem-dark.png" width="46" height="46" alt="">
-      <img class="brand__emblem logo-light" src="assets/images/emblem-light.png" width="46" height="46" alt="">
-      <img class="brand__word logo-dark" src="assets/images/wordmark-dark.png" width="144" height="66" alt="">
-      <img class="brand__word logo-light" src="assets/images/wordmark-light.png" width="144" height="66" alt="">
+      <img class="brand__emblem" src="assets/images/emblem-light.png" width="46" height="46" alt="">
+      <img class="brand__word" src="assets/images/wordmark-light.png" width="144" height="66" alt="">
     </a>
     <nav class="primary-nav" aria-label="Main">
       <ul role="list">
@@ -83,7 +79,6 @@
     </nav>
     <div class="header-actions">
       <a class="btn btn--sm btn--red" href="https://www.discogs.com/user/CollectSurvive" target="_blank" rel="noopener"><svg aria-hidden="true" focusable="false"><use href="#i-discogs"/></svg>Discogs</a>
-      <button class="icon-btn theme-toggle" type="button" aria-label="Switch to dark theme" data-theme-toggle><svg class="i-moon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg><svg class="i-sun" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg></button>
       <button class="icon-btn menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu" data-menu-toggle><svg aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
     </div>
   </div>
@@ -230,7 +225,7 @@
 </footer>
 
 <div class="toast" role="status" aria-live="polite" data-toast></div>
-<script src="js/config.js?v=20261204" defer></script>
-<script src="js/script.js?v=20261204" defer></script>
+<script src="js/config.js?v=20261205" defer></script>
+<script src="js/script.js?v=20261205" defer></script>
 </body>
 </html>

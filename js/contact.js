@@ -1,8 +1,9 @@
 /* ==========================================================================
    Collect & Survive — "Selling a collection?" direct notice & box counter
    Sends collection notices directly to collectsurvive@icloud.com via
-   FormSubmit AJAX, with a simple box/shelf counter, optional photo uploads,
-   and graceful mailto / SMS / copy fallbacks.
+   FormSubmit AJAX (using literal @ in URL, JSON for text notices, FormData
+   when photos are attached), with a direct standard-POST fallback if a
+   browser extension blocks AJAX, plus mailto / SMS / copy fallbacks.
    ========================================================================== */
 (function () {
   "use strict";
@@ -10,11 +11,16 @@
   if (!form) return;
 
   var CFG = window.CS_CONFIG || {};
-  var targetEmail = CFG.collectionEmail || "collectsurvive@icloud.com";
+  var targetEmail = (CFG.collectionEmail || "collectsurvive@icloud.com").trim();
   var smsNumber = CFG.smsNumber || "+447766666656";
-  var ajaxEndpoint = (CFG.collectionEndpoint && CFG.collectionEndpoint.trim())
-    ? CFG.collectionEndpoint.trim()
-    : "https://formsubmit.co/ajax/" + encodeURIComponent(targetEmail);
+  var customEndpoint = (CFG.collectionEndpoint && CFG.collectionEndpoint.trim()) || "";
+  /* FormSubmit expects a literal "@" in the URL path — encoding "@" as "%40" breaks routing */
+  var ajaxEndpoint = customEndpoint || ("https://formsubmit.co/ajax/" + targetEmail);
+  var postEndpoint = customEndpoint
+    ? customEndpoint.replace("/ajax/", "/")
+    : ("https://formsubmit.co/" + targetEmail);
+
+  form.action = postEndpoint;
 
   var submitBtn = form.querySelector("[data-sell-submit]");
   var submitLabel = form.querySelector("[data-sell-submit-label]");
@@ -38,6 +44,22 @@
 
   var MAX_FILES = 3;
   var MAX_BYTES = 8 * 1024 * 1024;
+
+  /* Show confirmation banner when returning from a standard FormSubmit redirect (?sent=1) */
+  (function checkReturnedSent() {
+    if (!("URLSearchParams" in window)) return;
+    var p = new URLSearchParams(location.search);
+    if (p.get("sent") === "1" && sentBox) {
+      if (sentSub) sentSub.textContent = "Sent straight to " + targetEmail + ". We'll reply as soon as we can.";
+      if (sentCopy) sentCopy.hidden = true;
+      sentBox.hidden = false;
+      try {
+        p.delete("sent");
+        var qs = p.toString();
+        history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + "#sell");
+      } catch (e) {}
+    }
+  })();
 
   /* ---------- simple box / shelf collection counter ---------- */
   var estEl = document.querySelector("[data-estimator]");
@@ -176,7 +198,7 @@
           return;
         }
         if (file.type && file.type.indexOf("image/") !== 0) {
-          err = "Please choose image files (JPG, PNG or HEIC).";
+          err = "Please choose image files (JPG, PNG, WEBP or HEIC).";
           return;
         }
         next.push(file);
@@ -281,6 +303,44 @@
     if (submitLabel) submitLabel.textContent = busy ? "Sending\u2026" : "Send collection notice";
   }
 
+  function sendViaAjax(fields, files) {
+    var ctrl = "AbortController" in window ? new AbortController() : null;
+    var timeout = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
+    var req;
+
+    if (files && files.length) {
+      var fd = new FormData();
+      Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
+      files.forEach(function (file, idx) {
+        fd.append(idx === 0 ? "attachment" : "attachment" + (idx + 1), file, file.name);
+      });
+      req = fetch(ajaxEndpoint, {
+        method: "POST",
+        body: fd,
+        headers: { Accept: "application/json" },
+        signal: ctrl ? ctrl.signal : undefined
+      });
+    } else {
+      req = fetch(ajaxEndpoint, {
+        method: "POST",
+        body: JSON.stringify(fields),
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        signal: ctrl ? ctrl.signal : undefined
+      });
+    }
+
+    return req.then(function (r) {
+      clearTimeout(timeout);
+      return r.json().then(function (j) { return { ok: r.ok, status: r.status, data: j }; }, function () { return { ok: r.ok, status: r.status, data: null }; });
+    }, function (err) {
+      clearTimeout(timeout);
+      throw err;
+    });
+  }
+
   form.addEventListener("input", function (e) {
     var n = e.target && e.target.name;
     if (n === "name" && e.target.value.trim()) setFieldError("name", "");
@@ -303,40 +363,26 @@
     }
 
     var f = form.elements;
-    var payload = new FormData();
-    payload.append("Name", f.name.value.trim());
-    payload.append("email", f.email.value.trim());
-    if (f.phone.value.trim()) payload.append("Phone", f.phone.value.trim());
-    if (f.area.value.trim()) payload.append("Location", f.area.value.trim());
-    payload.append("Collection size", f.size.value);
-    if (breakdownInput && breakdownInput.value) payload.append("Box counter estimate", breakdownInput.value);
-    payload.append("Mostly", f.format.value);
-    payload.append("Details", f.what.value.trim());
-    payload.append("_subject", subj);
-    payload.append("_template", "table");
-    payload.append("_captcha", "false");
-    payload.append("_honey", f._honey ? f._honey.value : "");
-    selectedFiles.forEach(function (file, idx) {
-      payload.append(idx === 0 ? "attachment" : "attachment" + (idx + 1), file, file.name);
-    });
+    var fields = {
+      Name: f.name.value.trim(),
+      email: f.email.value.trim(),
+      "Collection size": f.size.value,
+      Mostly: f.format.value,
+      Details: f.what.value.trim(),
+      _subject: subj,
+      _template: "table",
+      _captcha: "false",
+      _honey: f._honey ? f._honey.value : ""
+    };
+    if (f.phone.value.trim()) fields.Phone = f.phone.value.trim();
+    if (f.area.value.trim()) fields.Location = f.area.value.trim();
+    if (breakdownInput && breakdownInput.value) fields["Box counter estimate"] = breakdownInput.value;
 
     setBusy(true);
     if (sentBox) sentBox.hidden = true;
     if (fallbackBox) fallbackBox.hidden = true;
 
-    var ctrl = "AbortController" in window ? new AbortController() : null;
-    var timeout = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
-
-    fetch(ajaxEndpoint, {
-      method: "POST",
-      body: payload,
-      headers: { Accept: "application/json" },
-      signal: ctrl ? ctrl.signal : undefined
-    })
-      .then(function (r) {
-        clearTimeout(timeout);
-        return r.json().then(function (j) { return { ok: r.ok, data: j }; }, function () { return { ok: r.ok, data: null }; });
-      })
+    sendViaAjax(fields, selectedFiles)
       .then(function (res) {
         setBusy(false);
         var succeeded = res.ok && res.data && (res.data.success === "true" || res.data.success === true || res.data.ok === true);
@@ -344,7 +390,10 @@
           if (sentSub) {
             sentSub.textContent = "Sent straight to " + targetEmail + ". We'll reply to " + f.email.value.trim() + " as soon as we can.";
           }
-          if (sentCopy) sentCopy.textContent = lastMessage;
+          if (sentCopy) {
+            sentCopy.textContent = lastMessage;
+            sentCopy.hidden = false;
+          }
           if (sentBox) {
             sentBox.hidden = false;
             sentBox.focus();
@@ -353,15 +402,35 @@
         } else {
           var apiMsg = res.data && typeof res.data.message === "string" ? res.data.message : "";
           var reason = /activat/i.test(apiMsg)
-            ? "Almost ready! FormSubmit just sent a one-time activation email to " + targetEmail + " \u2014 click the link in that email once and future notices will deliver automatically. Meanwhile, tap \"Open in email app\" below."
-            : "Couldn't complete the automatic send just now \u2014 tap \"Open in email app\" below to send straight to " + targetEmail + ", or text 07766 666656.";
+            ? "One-time activation needed! FormSubmit just emailed an Activate Form link to " + targetEmail + " \u2014 click that link once and all future notices will send straight through automatically."
+            : (apiMsg
+              ? "Email service replied: " + apiMsg + " \u2014 you can also tap \"Open in email app\" below."
+              : "Couldn't complete the automatic send just now \u2014 tap \"Open in email app\" below to send straight to " + targetEmail + ", or text 07766 666656.");
           showFallback(reason);
         }
       })
       .catch(function () {
-        clearTimeout(timeout);
+        /* If AJAX was blocked (e.g. FormSubmit multipart CORS), fall back to native HTML POST
+           which bypasses CORS completely and supports file attachments cleanly. */
+        if (selectedFiles.length && typeof DataTransfer !== "undefined" && photoInput) {
+          try {
+            var dt = new DataTransfer();
+            selectedFiles.forEach(function (fl) { dt.items.add(fl); });
+            photoInput.files = dt.files;
+            var nextInput = form.querySelector('input[name="_next"]');
+            if (!nextInput) {
+              nextInput = document.createElement("input");
+              nextInput.type = "hidden";
+              nextInput.name = "_next";
+              form.appendChild(nextInput);
+            }
+            nextInput.value = location.origin + location.pathname + "?sent=1#sell";
+            form.submit();
+            return;
+          } catch (err) {}
+        }
         setBusy(false);
-        showFallback("Couldn't reach the email service right now \u2014 tap \"Open in email app\" below to send straight to " + targetEmail + ", or text 07766 666656.");
+        showFallback("Couldn't reach the email service right now (an ad-blocker or privacy shield can occasionally block it) \u2014 tap \"Open in email app\" below to send straight to " + targetEmail + ", or text 07766 666656.");
       });
   });
 

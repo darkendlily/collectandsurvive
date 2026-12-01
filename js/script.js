@@ -12,42 +12,6 @@
   function $(s, c) { return (c || document).querySelector(s); }
   function $$(s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); }
 
-  /* ---------- theme ---------- */
-  function setThemeLabel() {
-    var dark = root.getAttribute("data-theme") === "dark";
-    $$("[data-theme-toggle]").forEach(function (b) {
-      b.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-      b.setAttribute("aria-pressed", dark ? "true" : "false");
-    });
-    var meta = $('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#0b0b0a" : "#111110");
-  }
-
-  $$("[data-theme-toggle]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      var apply = function () { root.setAttribute("data-theme", next); setThemeLabel(); };
-      if (document.startViewTransition && !reduceMotion) document.startViewTransition(apply);
-      else apply();
-      try { localStorage.setItem("cs-theme", next); } catch (e) {}
-    });
-  });
-
-  if (window.matchMedia) {
-    var mq = matchMedia("(prefers-color-scheme: dark)");
-    var onScheme = function (e) {
-      var saved = null;
-      try { saved = localStorage.getItem("cs-theme"); } catch (err) {}
-      if (!saved) {
-        root.setAttribute("data-theme", e.matches ? "dark" : "light");
-        setThemeLabel();
-      }
-    };
-    if (mq.addEventListener) mq.addEventListener("change", onScheme);
-    else if (mq.addListener) mq.addListener(onScheme);
-  }
-  setThemeLabel();
-
   /* ---------- mobile menu ---------- */
   var menu = $("#mobile-menu");
   var toggle = $("[data-menu-toggle]");
