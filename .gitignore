@@ -1,0 +1,10 @@
+# Private credentials (NEVER commit to GitHub — use GitHub Actions Secrets instead)
+api/discogs-secret.php
+
+# Local cache, build staging, locks & OS junk
+_site/
+api/cache.json
+api/sync.lock
+.DS_Store
+Thumbs.db
+*.tmp

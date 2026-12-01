@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Catalogue updater — Collect &amp; Survive (owner tool)</title>
+<link rel="icon" href="../assets/images/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Archivo:wdth,wght@62..125,300..900&amp;display=swap">
+<link rel="stylesheet" href="../css/style.css?v=20261203">
+<style>
+  .tool { max-width: 860px; margin: 0 auto; padding: 3rem var(--gutter) 5rem; }
+  .tool h1 { font-size: var(--step-4); margin-bottom: 1rem; }
+  .tool ol.howto { padding-left: 1.25rem; }
+  .tool ol.howto li { margin-bottom: .5rem; }
+  .panel { border: 2px solid var(--ink); background: var(--paper-card); padding: 1.5rem; margin: 2rem 0; display: grid; gap: 1.1rem; }
+  .bar { height: 10px; background: var(--paper-2); border: 1px solid var(--rule); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--red); transition: width .3s; }
+  .log { font-size: .875rem; background: var(--paper-2); padding: 1rem; max-height: 220px; overflow: auto; white-space: pre-wrap; border: 1px solid var(--rule); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .stats div { border-top: 2px solid var(--ink); padding-top: .6rem; }
+  .stats strong { display: block; font-family: var(--f-display); font-size: 2rem; font-weight: 400; line-height: 1.1; }
+  @media (max-width: 640px) { .stats { grid-template-columns: 1fr 1fr; } }
+</style>
+<script>(function(){var d=document.documentElement;try{var t=localStorage.getItem('cs-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.setAttribute('data-theme',t);}catch(e){d.setAttribute('data-theme','light');}})();</script>
+</head>
+<body>
+<main class="tool">
+  <p><a href="../index.html">&larr; Back to the website</a></p>
+  <span class="kicker">Owner tool</span>
+  <h1 class="display">Catalogue updater</h1>
+  <p class="lede">Refreshes <strong>data/products.js</strong> &mdash; the saved catalogue the shop uses for sleeve artwork, genres and styles, and as a backup when Discogs can't be reached.</p>
+  <p>Prices and availability already update live on the website. Run this when you've listed new records, so they get artwork and genres too (once a week is plenty).</p>
+
+  <h2 class="display h-sub" style="margin-top:2.5rem">How to use it</h2>
+  <ol class="howto">
+    <li>Get a Discogs personal access token: on Discogs go to <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Settings &rarr; Developers</a> and click <em>Generate new token</em>. Discogs only shows sleeve artwork to signed-in requests, so this is needed for pictures.</li>
+    <li>Paste it below and press <strong>Build catalogue</strong>. It takes a few minutes the first time; later runs only look up new records.</li>
+    <li>Press <strong>Download products.js</strong>, then upload that file into the website's <strong>data</strong> folder, replacing the old one.</li>
+  </ol>
+  <p class="note">Your token stays in this browser tab and is only sent to api.discogs.com. Don't put it in any website file &mdash; it works like a password for your Discogs account.</p>
+
+  <form class="panel form" id="builder">
+    <div class="field-row">
+      <div class="field"><label for="user">Discogs username</label><input id="user" required></div>
+      <div class="field"><label for="token">Personal access token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your token"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="remember"> <span>Remember the token on this computer</span></label>
+    <label class="check"><input type="checkbox" id="genres" checked> <span>Look up genres &amp; styles for records not already in the catalogue</span></label>
+    <div class="btn-row"><button class="btn btn--red" type="submit" id="go">Build catalogue</button><button class="btn btn--ghost" type="button" id="stop" disabled>Stop</button></div>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <p id="status" role="status" aria-live="polite" style="margin:0">Ready.</p>
+    <div class="log" id="log" aria-label="Activity log"></div>
+  </form>
+
+  <section id="result" hidden>
+    <div class="stats">
+      <div><strong id="s-items">0</strong>records for sale</div>
+      <div><strong id="s-art">0</strong>with artwork</div>
+      <div><strong id="s-genre">0</strong>with genres</div>
+      <div><strong id="s-new">0</strong>new since last file</div>
+    </div>
+    <div class="btn-row" style="margin-top:2rem">
+      <button class="btn" type="button" id="dl-js">Download products.js</button>
+      <button class="btn btn--ghost" type="button" id="dl-json">Download products.json (optional copy)</button>
+    </div>
+  </section>
+</main>
+
+<script src="../js/config.js?v=20261203"></script>
+<script src="../data/products.js?v=20261203"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var CFG = window.CS_CONFIG || {};
+  var OLD = window.CS_SNAPSHOT || { columns: [], items: [] };
+  var stopFlag = false, output = null;
+  $("user").value = CFG.discogsUser || "CollectSurvive";
+  try {
+    var saved = localStorage.getItem("cs-builder-token");
+    if (saved) { $("token").value = saved; $("remember").checked = true; }
+  } catch (e) {}
+
+  function log(msg) { var l = $("log"); l.textContent += msg + "\n"; l.scrollTop = l.scrollHeight; }
+  function status(msg, pct) { $("status").textContent = msg; if (pct != null) $("bar").style.width = pct + "%"; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  var GRADES = {
+    "Mint (M)": "M", "Near Mint (NM or M-)": "NM", "Very Good Plus (VG+)": "VG+",
+    "Very Good (VG)": "VG", "Good Plus (G+)": "G+", "Good (G)": "G", "Fair (F)": "F", "Poor (P)": "P"
+  };
+  function grade(s) {
+    if (!s) return "";
+    if (GRADES[s]) return GRADES[s];
+    var m = /\(([^)]+)\)\s*$/.exec(s);
+    return m ? m[1].replace(" or M-", "") : s;
+  }
+
+  function pickImg(r) {
+    if (!r) return "";
+    if (Array.isArray(r.images) && r.images.length) {
+      for (var j = 0; j < r.images.length; j++) {
+        if (r.images[j] && r.images[j].type === "primary" && (r.images[j].uri || r.images[j].uri150)) {
+          return r.images[j].uri || r.images[j].uri150;
+        }
+      }
+      if (r.images[0] && (r.images[0].uri || r.images[0].uri150)) return r.images[0].uri || r.images[0].uri150;
+    }
+    return r.cover_image || r.thumbnail || r.thumb || "";
+  }
+
+  var known = {};
+  (OLD.items || []).forEach(function (row) {
+    var o = {};
+    (OLD.columns || []).forEach(function (c, i) { o[c] = row[i]; });
+    if (o.releaseId) known[o.releaseId] = { genres: o.genres || "", styles: o.styles || "", image: o.image || "" };
+  });
+  var oldIds = {};
+  (OLD.items || []).forEach(function (row) { oldIds[String(row[0])] = 1; });
+
+  async function api(url, token) {
+    var fullUrl = token ? url + (url.indexOf("?") > -1 ? "&" : "?") + "token=" + encodeURIComponent(token) : url;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      if (stopFlag) throw new Error("Stopped");
+      var r = await fetch(fullUrl);
+      if (r.status === 429) { log("Discogs asked us to slow down \u2014 waiting 30 seconds\u2026"); await sleep(30000); continue; }
+      if (r.status === 401) throw new Error("Discogs didn't accept the token. Check it was copied in full.");
+      if (!r.ok) throw new Error("Discogs answered " + r.status + " for " + url.split("?")[0]);
+      var left = Number(r.headers.get("X-Discogs-Ratelimit-Remaining"));
+      if (!isNaN(left) && left < 3) await sleep(20000);
+      return r.json();
+    }
+    throw new Error("Discogs kept rate-limiting; try again in a few minutes.");
+  }
+
+  $("builder").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var user = $("user").value.trim(), token = $("token").value.trim();
+    if (!user) { status("Enter a Discogs username.", null); return; }
+    try {
+      if ($("remember").checked && token) localStorage.setItem("cs-builder-token", token);
+      else localStorage.removeItem("cs-builder-token");
+    } catch (e2) {}
+    stopFlag = false; $("go").disabled = true; $("stop").disabled = false; $("log").textContent = ""; $("result").hidden = true;
+    var gap = token ? 1100 : 2600;
+    if (!token) log("No token: listings will update, but new records won't get artwork.");
+    try {
+      var base = "https://api.discogs.com/users/" + encodeURIComponent(user) + "/inventory?per_page=100&sort=listed&sort_order=desc&status=For%20Sale&page=";
+      var first = await api(base + 1, token);
+      var pages = (first.pagination && first.pagination.pages) || 1;
+      var listings = (first.listings || []).slice();
+      status("Fetching listings: page 1 of " + pages, 5);
+      for (var p = 2; p <= pages; p++) {
+        await sleep(gap);
+        var page = await api(base + p, token);
+        listings = listings.concat(page.listings || []);
+        status("Fetching listings: page " + p + " of " + pages, Math.round(p / pages * 30));
+      }
+      listings = listings.filter(function (l) { return !l.status || l.status === "For Sale"; });
+      log("Found " + listings.length + " records for sale.");
+
+      var lookups = [];
+      if ($("genres").checked) {
+        var seen = {};
+        listings.forEach(function (l) {
+          var id = l.release && l.release.id;
+          if (id && !seen[id] && !(known[id] && known[id].genres)) { seen[id] = 1; lookups.push(id); }
+        });
+        log(lookups.length + " release(s) need genre lookups" + (lookups.length ? " (about " + Math.ceil(lookups.length * gap / 60000) + " min)." : "."));
+      }
+      for (var i = 0; i < lookups.length; i++) {
+        await sleep(gap);
+        try {
+          var rel = await api("https://api.discogs.com/releases/" + lookups[i], token);
+          known[lookups[i]] = known[lookups[i]] || {};
+          known[lookups[i]].genres = (rel.genres || []).join("|");
+          known[lookups[i]].styles = (rel.styles || []).join("|");
+          var relImg = pickImg(rel);
+          if (relImg) known[lookups[i]].image = relImg;
+        } catch (err) {
+          if (err.message === "Stopped") throw err;
+          log("Skipped release " + lookups[i] + ": " + err.message);
+        }
+        status("Looking up genres: " + (i + 1) + " of " + lookups.length, 30 + Math.round((i + 1) / lookups.length * 68));
+      }
+
+      var cols = ["id", "releaseId", "artist", "title", "format", "year", "label", "catno", "price", "condition", "sleeve", "listed", "image", "genres", "styles", "want"];
+      var rows = listings.map(function (l) {
+        var r = l.release || {}, k = known[r.id] || {};
+        var img = pickImg(r) || k.image || "";
+        return [
+          l.id, r.id || 0, r.artist || "", r.title || "", r.format || "", r.year || 0,
+          r.label || "", r.catalog_number || "", (l.price && l.price.value) || 0,
+          grade(l.condition), grade(l.sleeve_condition), (l.posted || "").slice(0, 10),
+          img, k.genres || "", k.styles || "",
+          (r.stats && r.stats.community && r.stats.community.in_wantlist) || 0
+        ];
+      });
+      var s = listings[0] && listings[0].seller;
+      output = {
+        generated: new Date().toISOString(),
+        currency: (listings[0] && listings[0].price && listings[0].price.currency) || "GBP",
+        seller: s ? { rating: s.stats && s.stats.rating, total: s.stats && s.stats.total, payment: s.payment } : OLD.seller,
+        columns: cols,
+        items: rows
+      };
+      $("s-items").textContent = rows.length;
+      $("s-art").textContent = rows.filter(function (r) { return r[12]; }).length;
+      $("s-genre").textContent = rows.filter(function (r) { return r[13]; }).length;
+      $("s-new").textContent = rows.filter(function (r) { return !oldIds[String(r[0])]; }).length;
+      $("result").hidden = false;
+      status("Done. Download the new file below.", 100);
+      log("Finished.");
+    } catch (err) {
+      status(err.message === "Stopped" ? "Stopped." : "Something went wrong: " + err.message, null);
+      log(String(err.message || err));
+    } finally {
+      $("go").disabled = false;
+      $("stop").disabled = true;
+    }
+  });
+  $("stop").addEventListener("click", function () { stopFlag = true; });
+
+  function download(name, text, type) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: type }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function asJS(o) {
+    var head = JSON.stringify({ generated: o.generated, currency: o.currency, seller: o.seller, columns: o.columns }, null, 2).replace(/\n}$/, "");
+    return "/* Collect & Survive saved catalogue. Generated " + o.generated + " by tools/catalogue-builder.html.\n" +
+      "   Each row follows the column order in `columns`. You can edit rows by hand: keep the\n   commas and quotes, and use | between multiple genres or styles. */\n" +
+      "window.CS_SNAPSHOT = " + head + ',\n  "items": [\n' +
+      o.items.map(function (r) { return "    " + JSON.stringify(r); }).join(",\n") + "\n  ]\n};\n";
+  }
+  $("dl-js").addEventListener("click", function () { if (output) download("products.js", asJS(output), "text/javascript"); });
+  $("dl-json").addEventListener("click", function () { if (output) download("products.json", JSON.stringify(output, null, 2), "application/json"); });
+})();
+</script>
+</body>
+</html>

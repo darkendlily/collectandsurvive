@@ -1,0 +1,89 @@
+# Collect & Survive — Hourly Discogs Sync & GitHub Pages Deploy
+# ----------------------------------------------------------------------
+# Setup (one time):
+#   1. In GitHub repo: Settings -> Pages -> Source -> select "GitHub Actions"
+#      and set Custom domain to: www.collectandsurvive.co.uk
+#   2. In GitHub repo: Settings -> Secrets and variables -> Actions ->
+#      New repository secret:
+#        Name:  DISCOGS_TOKEN
+#        Value: your Discogs Personal Access Token from
+#               https://www.discogs.com/settings/developers
+#
+# Every hour (and on every push to main), this workflow pulls all live
+# "For Sale" listings + fresh record & CD covers directly from Discogs,
+# removes sold items, saves data/products.json & data/products.js, and
+# deploys the live site straight to GitHub Pages.
+
+name: Sync Discogs & Deploy Site
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-and-sync"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Sync live Discogs listings & fresh covers
+        env:
+          DISCOGS_USER: CollectSurvive
+          DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
+        run: |
+          if [ -n "$DISCOGS_TOKEN" ]; then
+            node tools/sync-discogs.mjs || echo "::warning::Discogs API temporarily unavailable — deploying last saved catalogue."
+          else
+            echo "::warning::DISCOGS_TOKEN secret not set yet — deploying saved catalogue."
+          fi
+
+      - name: Save updated catalogue back to repo if changed
+        run: |
+          if ! git diff --quiet data/products.json data/products.js; then
+            git config user.name "Collect & Survive Sync"
+            git config user.email "collectsurvive@icloud.com"
+            git add data/products.json data/products.js
+            git commit -m "Hourly Discogs stock & cover sync"
+            git push
+          else
+            echo "No Discogs changes this run."
+          fi
+
+      - name: Stage public site files
+        run: |
+          mkdir -p _site
+          cp index.html shop.html about.html visit.html contact.html 404.html CNAME .nojekyll site.webmanifest sitemap.xml _site/
+          cp -r assets css js data _site/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

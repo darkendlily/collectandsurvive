@@ -1,0 +1,20 @@
+{
+  "name": "Collect & Survive Record Shop",
+  "short_name": "Collect & Survive",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#0e0e0d",
+  "icons": [
+    {
+      "src": "assets/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
